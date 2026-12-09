@@ -1,0 +1,337 @@
+{
+  "name": "Aviso diário de chuva",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "cef536c5-f35d-43f5-a0a5-eedba2fc8ad0",
+      "name": "Todo dia às 7h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        576,
+        -240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "390fb202-5d7f-4df7-b868-9d25aca31e67",
+      "name": "Teste manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        576,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "cidade",
+              "value": "Porto Alegre",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "latitude",
+              "value": -30.0346,
+              "type": "number"
+            },
+            {
+              "id": "a3",
+              "name": "longitude",
+              "value": -51.2177,
+              "type": "number"
+            },
+            {
+              "id": "a4",
+              "name": "limite_chuva",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "a5",
+              "name": "email",
+              "value": "filhoemerson772@gmail.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b8f2c1d7-72d2-4290-8a92-94d485ae8615",
+      "name": "Configurações",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        848,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $json.latitude }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $json.longitude }}"
+            },
+            {
+              "name": "daily",
+              "value": "precipitation_probability_max,precipitation_sum,temperature_2m_max,temperature_2m_min"
+            },
+            {
+              "name": "timezone",
+              "value": "America/Sao_Paulo"
+            },
+            {
+              "name": "forecast_days",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f29adda1-71a8-4f5e-9d40-b3775e9fd275",
+      "name": "Consultar previsão",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1104,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "cidade",
+              "value": "={{ $('Configurações').item.json.cidade }}",
+              "type": "string"
+            },
+            {
+              "id": "a2",
+              "name": "email",
+              "value": "={{ $('Configurações').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "a3",
+              "name": "limite_chuva",
+              "value": "={{ $('Configurações').item.json.limite_chuva }}",
+              "type": "number"
+            },
+            {
+              "id": "a4",
+              "name": "probabilidade",
+              "value": "={{ $json.daily.precipitation_probability_max[0] }}",
+              "type": "number"
+            },
+            {
+              "id": "a5",
+              "name": "chuva_mm",
+              "value": "={{ $json.daily.precipitation_sum[0] }}",
+              "type": "number"
+            },
+            {
+              "id": "a6",
+              "name": "temp_max",
+              "value": "={{ $json.daily.temperature_2m_max[0] }}",
+              "type": "number"
+            },
+            {
+              "id": "a7",
+              "name": "temp_min",
+              "value": "={{ $json.daily.temperature_2m_min[0] }}",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "91607466-6e6a-4ebe-968c-a4e2ea7c2596",
+      "name": "Extrair dados",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1360,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.probabilidade }}",
+              "rightValue": "={{ $json.limite_chuva }}",
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "380b2d66-bb80-4250-819f-f86718f23f7a",
+      "name": "Vai chover?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1616,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.email }}",
+        "toEmail": "={{ $json.email }}",
+        "subject": "=Hoje vai chover em {{ $json.cidade }} ({{ $json.probabilidade }}%)",
+        "emailFormat": "text",
+        "text": "=Bom dia! Hoje em {{ $json.cidade }} a chance de chuva é de {{ $json.probabilidade }}% (cerca de {{ $json.chuva_mm }} mm). Leve o guarda-chuva!\n\nTemperatura: mínima de {{ $json.temp_min }}°C e máxima de {{ $json.temp_max }}°C.",
+        "options": {}
+      },
+      "id": "dce39027-b27e-4b2e-bcbd-725c1575491f",
+      "name": "Avisar por e-mail",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1888,
+        -240
+      ],
+      "webhookId": "c9730fb9-79e3-4450-a11e-d220efd950f5",
+      "credentials": {
+        "smtp": {
+          "id": "z6X56XPBX2uGjQ7f",
+          "name": "SMTP account 7"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "8a03204a-6928-452c-aae3-17916162bd77",
+      "name": "Sem chuva, não envia nada",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1888,
+        -16
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Todo dia às 7h": {
+      "main": [
+        [
+          {
+            "node": "Configurações",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Teste manual": {
+      "main": [
+        [
+          {
+            "node": "Configurações",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurações": {
+      "main": [
+        [
+          {
+            "node": "Consultar previsão",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar previsão": {
+      "main": [
+        [
+          {
+            "node": "Extrair dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair dados": {
+      "main": [
+        [
+          {
+            "node": "Vai chover?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Vai chover?": {
+      "main": [
+        [
+          {
+            "node": "Avisar por e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sem chuva, não envia nada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "33eaa1ff-b010-435d-8834-ba9c5e3335ff",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c4b67600add0dc4ac4ba8fec867340de1e7f0b6fd28ac63f05676b4cf3f51781"
+  },
+  "id": "Wd7Ia4CAmLETUx62",
+  "tags": []
+}
